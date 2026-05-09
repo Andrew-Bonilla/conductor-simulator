@@ -1,0 +1,9 @@
+.venv/
+__pycache__/
+*.sf2
+*.npy
+data/
+checkpoints/
+results/
+*.pyc
+.DS_Store

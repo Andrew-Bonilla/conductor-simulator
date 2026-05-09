@@ -192,6 +192,10 @@ conductor-simulator/
 
 ---
 
+## Documentation
+
+A full technical writeup and conference-style poster are available in the `docs/` folder, covering the architecture, training methodology, ablation study, and results in detail.
+
 ## Course
 
 Columbia University — COMS BC3168 Deep Learning for Computer Graphics — Spring 2026

@@ -6,6 +6,20 @@ A real-time gesture-controlled orchestra system. Wave your arms in front of a we
 
 ---
 
+![Carnegie Hall performance that inspired this project](assets/carnegie_hall.jpg)
+
+## Why This Project Is Hard
+
+Conducting is an inherently **temporal** art form. A downbeat isn't a pose, it's a motion through space over time. This makes it fundamentally harder than standard computer vision tasks like hand detection or face recognition, which classify a single static frame. A conducting gesture only makes sense as a sequence: the arc of the arm, the acceleration of the wrist, the shape the hand arrives in at the end.
+
+This project tackles gesture recognition as a **sequence classification problem** — the model never sees a single frame in isolation. Instead it processes 30 consecutive frames of body and hand landmarks, learning the motion trajectories that define each gesture over time.
+
+The deeper challenge was data. No large-scale conducting gesture dataset exists. With only 663 labelled training samples across 5 gesture classes, training a deep model from scratch is a losing battle, since there simply isn't enough data to learn meaningful motion representations. I solved this by treating it as a transfer learning problem: pretrain on a large related domain (American Sign Language, which shares body and hand motion structure with conducting), then fine-tune on the small target dataset. The result is a **+6.1% improvement** over training the same architecture from scratch. The pretraining learned how human motion looks, and I carried over this comprehension succesfully into a new, adjacent context.
+
+Building this required working through the full deep learning engineering stack: dataset discovery and cleaning (WLASL had ~50% broken links), MediaPipe keypoint extraction pipelines, architecture design across multiple model iterations (MLP → single-stream LSTM → multi-stream BiLSTM), hyperparameter tuning, ablation studies, and finally integrating the trained model into a real-time audio system. Each failure taught something specific about why the next approach worked.
+
+---
+
 ## Demo
 
 Five gestures control the orchestra in real time:
@@ -35,7 +49,9 @@ A multi-stream bidirectional LSTM processes each body region through its own par
 - **Left hand stream** — 21 landmarks, hidden=64, output=128
 - **Right hand stream** — 21 landmarks, hidden=64, output=128
 
-Outputs are attention-pooled across 30 frames, concatenated to 512-dim, compressed through a fusion MLP to 128-dim, then classified.
+Each stream reads the 30-frame sequence both forward and backward (bidirectional), learning motion context in both temporal directions. Outputs are attention-pooled across frames — the model learns which moments in the gesture matter most — then concatenated to 512-dim, compressed through a fusion MLP to 128-dim, and classified.
+
+The three-stream design reflects the structure of the problem: arm trajectory and hand shape carry different information. A swipe is defined by where the arm goes; a thumbs up is defined by what the hand does. Forcing both through one network loses that distinction. Separate streams let each specialise.
 
 ### Transfer Learning
 
@@ -60,7 +76,7 @@ brew install sdl2 sdl2_image sdl2_mixer sdl2_ttf fluid-synth
 ### 2. Clone the repo and create a virtual environment
 
 ```bash
-git clone https://github.com/YOUR_USERNAME/conductor-simulator.git
+git clone https://github.com/Andrew-Bonilla/conductor-simulator.git
 cd conductor-simulator
 python3 -m venv .venv
 source .venv/bin/activate
@@ -154,12 +170,12 @@ Trains from scratch without ASL pretraining — 89.8% test accuracy, confirming 
 ```
 conductor-simulator/
 ├── demo/
-│   ├── conductor_simulator.py       # main real-time demo
-│   ├── audio_engine.py              # FluidSynth orchestra engine
+│   ├── conductor_simulator.py         # main real-time demo
+│   ├── audio_engine.py                # FluidSynth orchestra engine
 │   ├── finetuned_gesture_holistic.pt  # trained model weights
-│   ├── pose_landmarker.task         # MediaPipe pose model
-│   ├── hand_landmarker.task         # MediaPipe hand model
-│   └── orchestra.mid                # Beethoven 5th Symphony (public domain)
+│   ├── pose_landmarker.task           # MediaPipe pose model
+│   ├── hand_landmarker.task           # MediaPipe hand model
+│   └── orchestra.mid                  # Beethoven 5th Symphony (public domain)
 │   # orchestra.sf2 goes here too — download separately (see Installation)
 ├── scripts/
 │   ├── multistream/
